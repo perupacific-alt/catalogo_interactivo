@@ -213,7 +213,6 @@ footer{color:var(--gris);font-size:12.5px;padding-block:28px 100px;text-align:ce
     <form id="form" autocomplete="on">
       <fieldset>
         <legend>Datos de entrega</legend>
-        <div class="field" id="asesoraField"><label for="asesora">¿Quién te atiende?</label><select id="asesora"></select></div>
         <div class="field"><label for="zona">Distrito</label><input id="zona" list="distritos" placeholder="Escribe o elige tu distrito" autocomplete="address-level2"><datalist id="distritos"></datalist></div>
         <div class="field"><label for="direccion">Dirección / referencia</label><input id="direccion" placeholder="Av. Pardo 123, dpto 402"></div>        
        <div class="field"><label for="fecha">Fecha de entrega</label><input id="fecha" type="date"></div>
@@ -248,7 +247,8 @@ const ASESORAS = {
   kiara2:   { nombre: "Kiara",   tel: "51954779712" },
 };
    
-const ASESORA_GENERAL = "Kiara1"; // recibe los pedidos de clientes que llegan sin enlace de asesora
+// Recibe los pedidos de clientes que llegan sin asesora. Su nombre no se muestra en la página.
+const CONTACTO_GENERAL = { nombre: "Oscar", tel: "51954781474" };
 const PEDIDO_MINIMO = 0;        // S/
 
 // Se acepta CUALQUIER distrito (también provincias). La lista solo sugiere al escribir.
@@ -550,12 +550,10 @@ function items(){
     return {k, p, pres:p.v[v][0], precio:p.v[v][1], q, sub:p.v[v][1]*q};
   }).filter(Boolean);
 }
-$("#asesora").innerHTML = Object.entries(ASESORAS).map(([k,a]) => `<option value="${k}">${esc(a.nombre)}</option>`).join("") + `<option value="">Aún no tengo asesora</option>`;
 if (asesoraFija) {
-  $("#asesora").value = asesoraFija; $("#asesoraField").hidden = true;
   $("#advisorTag").hidden = false; $("#advisorTag").textContent = "Te atiende " + ASESORAS[asesoraFija].nombre;
-} else $("#asesora").value = "";
-const asesora = () => ASESORAS[$("#asesora").value || ASESORA_GENERAL];
+}
+const asesora = () => ASESORAS[asesoraFija] || CONTACTO_GENERAL;
 $("#distritos").innerHTML = DISTRITOS.map(d => `<option value="${d}">`).join("");
 function delivery(){ // número o null (por confirmar)
   const z = norm($("#zona").value);
@@ -593,11 +591,11 @@ function updateLink(it, sub, envio){
   err.hidden = !problema; err.textContent = problema;
   const ok = it.length && !problema;
   btn.setAttribute("aria-disabled", !ok);
-  $("#hint").textContent = `Se abre el WhatsApp de ${asesora().nombre} con tu pedido escrito. Solo presiona enviar.`;
+  $("#hint").textContent = `Se abre ${asesoraFija ? "el WhatsApp de " + asesora().nombre : "WhatsApp"} con tu pedido escrito. Solo presiona enviar.`;
   if (!ok) { btn.href = "#"; return; }
   const f = $("#fecha").value ? new Date($("#fecha").value+"T12:00").toLocaleDateString("es-PE",{weekday:"long",day:"numeric",month:"long"}) : "Por coordinar";
   const msg = [
-  `Hola ${$("#asesora").value ? asesora().nombre : "Perú Pacific Food"}, quiero hacer este pedido:`, "",
+  `Hola ${asesoraFija ? asesora().nombre : "Perú Pacific Food"}, quiero hacer este pedido:`, "",
   ...it.map(x => `• ${x.q} × ${x.p.n} (${x.pres}) — ${fmt(x.sub)}`), "",
   `Subtotal: ${fmt(sub)}`,
   `Delivery: ${envioTxt(envio)}`,
@@ -611,7 +609,7 @@ function updateLink(it, sub, envio){
 ].filter(l => l !== null).join("\n");
   btn.href = `https://wa.me/${asesora().tel}?text=${encodeURIComponent(msg)}`;
 }
-["asesora","zona","fecha","direccion","pago","nota"].forEach(id => { $("#"+id).addEventListener("input", renderCart); $("#"+id).addEventListener("change", renderCart); });
+["zona","fecha","direccion","pago","nota"].forEach(id => { $("#"+id).addEventListener("input", renderCart); $("#"+id).addEventListener("change", renderCart); });
 
 const openCart = o => { $("#cart").classList.toggle("open", o); $("#scrim").hidden = !o; };
 $("#openCart").onclick = () => openCart(true);
